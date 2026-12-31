@@ -59,7 +59,7 @@ async function login(file) {
   if (!mc.ok) throw new Error(mc.status === 403 ? 'This launcher is not yet approved by Minecraft (403).' : `Minecraft sign-in failed (${mc.status}).`);
   const token = mc.data.access_token;
   const profile = await call(`${MC}/minecraft/profile`, null, { token });
-  if (!profile.ok) throw new Error('No Minecraft Java profile on this account.');
+  if (!profile.ok) throw new Error(`Could not load Minecraft profile (${profile.status}).`);
   const account = { token, name: profile.data.name, uuid: profile.data.id,
     skin: profile.data.skins?.find((s) => s.state === 'ACTIVE')?.url.replace('http://', 'https://') };
   cache = { account, until: Date.now() + 60 * 60 * 1000 };
