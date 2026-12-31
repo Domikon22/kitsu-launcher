@@ -55,7 +55,7 @@ async function session(file) {
   if (!xsts.ok) throw new Error(`Xbox refused this account (code ${xsts.data.XErr}). Check its Xbox profile and age settings.`);
   const mc = await call(`${MC}/authentication/login_with_xbox`,
     { identityToken: `XBL3.0 x=${xsts.data.DisplayClaims.xui[0].uhs};${xsts.data.Token}` });
-  if (!mc.ok) throw new Error(mc.status === 403 ? 'This launcher is not yet approved by Minecraft (403).' : 'Minecraft sign-in failed.');
+  if (!mc.ok) throw new Error(mc.status === 403 ? 'This launcher is not yet approved by Minecraft (403).' : `Minecraft sign-in failed (${mc.status}).`);
   const token = mc.data.access_token;
   const profile = await call(`${MC}/minecraft/profile`, null, { token });
   if (!profile.ok) throw new Error('No Minecraft Java profile on this account.');
