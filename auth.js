@@ -5,6 +5,8 @@ const { clientId } = require('./config.json');
 const OAUTH = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
 const MC = 'https://api.minecraftservices.com';
 const reason = (data) => (data.error_description || data.error || 'unknown error').split('\n')[0];
+let cache = null;
+let pending = null;
 
 async function call(url, body, { form, token } = {}) {
   const headers = { Accept: 'application/json' };
@@ -32,15 +34,14 @@ async function signIn(file, showCode) {
     await new Promise((r) => setTimeout(r, wait * 1000));
     const poll = await call(`${OAUTH}/token`, { client_id: clientId, device_code: start.data.device_code,
       grant_type: 'urn:ietf:params:oauth:grant-type:device_code' }, { form: true });
-    if (poll.ok) return save(file, poll.data.refresh_token);
+    if (poll.ok) { cache = null; return save(file, poll.data.refresh_token); }
     if (poll.data.error === 'slow_down') wait += 5;
     else if (poll.data.error !== 'authorization_pending') throw new Error(`Microsoft refused the sign-in: ${reason(poll.data)}`);
   }
   throw new Error('Sign-in was cancelled or timed out.');
 }
 
-async function session(file) {
-  if (!fs.existsSync(file)) throw new Error('Sign in with Microsoft first.');
+async function login(file) {
   const ms = await call(`${OAUTH}/token`, { client_id: clientId, grant_type: 'refresh_token',
     refresh_token: safeStorage.decryptString(fs.readFileSync(file)) }, { form: true });
   if (!ms.ok) throw new Error('Your login expired. Sign out and sign in again.');
@@ -59,8 +60,17 @@ async function session(file) {
   const token = mc.data.access_token;
   const profile = await call(`${MC}/minecraft/profile`, null, { token });
   if (!profile.ok) throw new Error('No Minecraft Java profile on this account.');
-  return { token, name: profile.data.name, uuid: profile.data.id,
+  const account = { token, name: profile.data.name, uuid: profile.data.id,
     skin: profile.data.skins?.find((s) => s.state === 'ACTIVE')?.url.replace('http://', 'https://') };
+  cache = { account, until: Date.now() + 60 * 60 * 1000 };
+  return account;
+}
+
+async function session(file) {
+  if (!fs.existsSync(file)) throw new Error('Sign in with Microsoft first.');
+  if (cache && Date.now() < cache.until) return cache.account;
+  if (!pending) pending = login(file).finally(() => { pending = null; });
+  return pending;
 }
 
 module.exports = { signIn, session };
