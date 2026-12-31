@@ -65,7 +65,7 @@
     body.append(input, results);
     load();
   });
-  const name = () => page('Name your version', (body, note, dialog) => {
+  const name = () => page('Name your version', async (body, note, dialog) => {
     const title = el('input');
     title.placeholder = 'Name';
     title.value = choice.title || '';
@@ -74,13 +74,20 @@
     body.append(title, description);
     const mod = el('input');
     mod.type = 'checkbox';
+    mod.disabled = true;
+    const text = el('span');
+    const label = el('label');
+    label.append(mod, text);
+    const offer = (usable, checked, message) => {
+      mod.disabled = !usable;
+      mod.checked = usable && checked;
+      text.textContent = ` ${message}`;
+    };
+    const fromPack = choice.kind === 'modpack' || choice.kind === 'import';
+    if (fromPack || choice.kind === 'scratch') body.append(label);
     if (choice.kind === 'scratch') {
       const usable = choice.mc === '1.21.11' && choice.loader === 'fabric';
-      mod.checked = usable;
-      mod.disabled = !usable;
-      const label = el('label', usable ? ' Include Kitsu Client' : ' Kitsu Client needs Fabric 1.21.11');
-      label.prepend(mod);
-      body.append(label);
+      offer(usable, true, usable ? 'Include Kitsu Client' : 'Kitsu Client needs Fabric 1.21.11');
     }
     const make = el('button', 'Create', 'primary');
     make.onclick = async () => {
@@ -93,6 +100,16 @@
       } else { box.hidden = true; refresh(result.id); }
     };
     dialog.append(make);
+    if (!fromPack) return;
+    // Create waits for this check, so the choice can't be skipped by clicking early
+    make.disabled = true;
+    offer(false, false, 'Checking Kitsu Client support...');
+    try {
+      const info = await window.kitsu.packInfo(choice);
+      offer(info.usable, info.latest, !info.usable ? 'Kitsu Client needs a Fabric 1.21.11 modpack'
+        : info.latest ? 'Include Kitsu Client' : "Include Kitsu Client (uses the pack's 1.21.11 version)");
+    } catch { offer(false, false, "Couldn't check Kitsu Client support"); }
+    make.disabled = false;
   });
   window.openWizard = () => { trail = []; box.hidden = false; type(); };
 })();

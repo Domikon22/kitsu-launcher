@@ -97,7 +97,7 @@ ipcMain.handle('pick', async () => {
   if (!picked.canceled) fs.copyFileSync(picked.filePaths[0], artFile);
 });
 ipcMain.handle('reset', () => fs.rmSync(artFile, { force: true }));
-for (const name of ['versions', 'loaders', 'search']) ipcMain.handle(name, (_e, value) => instances[name](value));
+for (const name of ['versions', 'loaders', 'search', 'packInfo']) ipcMain.handle(name, (_e, value) => instances[name](value));
 ipcMain.handle('pickPack', async () => (await dialog.showOpenDialog(win, { properties: ['openFile'],
   filters: [{ name: 'Modrinth modpack', extensions: ['mrpack'] }] })).filePaths[0]);
 ipcMain.handle('create', async (_e, options) => {
