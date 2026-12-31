@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: https://textures.minecraft.net https://cdn.modrinth.com">
+<title>Kitsu Launcher</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<img id="art" src="assets/hero.png" alt=""><div class="shade"></div>
+<div class="drag"></div>
+<aside>
+  <div class="logo"><img src="logo.png" alt="">Kitsu</div>
+  <nav><button class="tab on" data-page="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg>Home</button><button class="tab" data-page="versions"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>Versions</button><button class="tab" data-page="browse"><svg viewBox="0 0 24 24"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5"/></svg>Content</button><button class="tab" data-page="news"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg>News</button><button class="tab" data-page="settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4v6M8 14v6"/></svg>Settings</button></nav>
+  <button id="account"><canvas id="face" width="8" height="8"></canvas><span><b id="name">Sign in</b><small id="acct">Microsoft</small></span></button>
+</aside>
+<div class="app">
+<main>
+<section id="home" class="on">
+  <div class="hero"><div><h1 id="title"></h1><p id="sub"></p></div></div>
+  <div class="launch">
+    <label>Version<select id="version"></select></label>
+    <dl><div><dt>Loader</dt><dd id="loader"></dd></div><div><dt>Kitsu Client</dt><dd id="client"></dd></div><div><dt>Installation</dt><dd id="installed"></dd></div></dl>
+    <button id="go">Play</button>
+  </div>
+</section>
+<section id="versions"><div class="head"><h1>Versions</h1><button class="btn primary" id="new">New version</button></div><div class="scroll" id="list"></div></section>
+<section id="browse"></section>
+<section id="news"><div class="head"><h1>Minecraft news</h1><button class="btn" id="reload">Refresh</button></div><div class="scroll" id="feed"></div></section>
+<section id="settings"><div class="head"><h1>Settings</h1></div><div class="scroll"><div class="narrow"><h2>Game</h2><div class="group"><div class="line"><div><b>Minecraft directory</b><small><span id="root"></span></small></div><button class="btn" id="folder">Open folder</button></div><div class="line"><div><b>Java</b><small>The launcher downloads the right version for each Minecraft release.</small></div><span class="muted">Automatic</span></div><div class="line"><div><b>Memory</b><small>Maximum RAM for Minecraft</small></div><span class="range"><input type="range" id="ram" min="2" max="16" step="1" aria-label="Memory"><output id="ramOut"></output></span></div><div class="line"><div><b>Resolution</b><small>Window size at game start</small></div><select id="res" aria-label="Resolution"><option value="">Game default</option><option>1280x720</option><option>1600x900</option><option>1920x1080</option><option>2560x1440</option></select></div></div><h2>Launcher</h2><div class="group"><div class="line"><div><b>Minimize while playing</b><small>The launcher returns when Minecraft closes.</small></div><input type="checkbox" class="switch" id="minimize" aria-label="Minimize while playing"></div><div class="line"><div><b>Updates</b><small>Automatic launcher updates are not available yet.</small></div><span class="muted">Version 1.0.0</span></div></div><h2>Appearance</h2><div class="group"><div class="line"><div><b>Home background</b><small>Use your own picture</small></div><span><button class="btn" id="pick">Choose picture</button> <button class="btn" id="reset">Default</button></span></div><div class="line"><div><b>Accent color</b><small>Play button and highlights</small></div><select id="accent" aria-label="Accent color"><option value="pink">Kitsu pink</option><option value="purple">Violet</option></select></div><div class="line"><div><b>Reduce motion</b><small>Turn off transitions</small></div><input type="checkbox" class="switch" id="calm" aria-label="Reduce motion"></div></div><h2>Account</h2><div class="group"><div class="line"><div><b><span id="who">Not signed in</span></b><small>Microsoft account</small></div><button class="btn" id="logout">Sign out</button></div></div></div></div></section>
+</main>
+<footer><p id="status" role="status">Ready.</p><progress id="bar" hidden></progress></footer>
+</div>
+<script src="ui.js"></script><script src="wizard.js"></script><script src="content.js"></script><script src="browse.js"></script><script src="start.js"></script>
+</body>
+</html>

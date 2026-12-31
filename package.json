@@ -1,0 +1,31 @@
+{
+  "name": "kitsu-launcher",
+  "version": "1.0.1",
+  "description": "Standalone Minecraft launcher for Kitsu Client",
+  "author": "Kitsu",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.kitsu.launcher",
+    "productName": "Kitsu Launcher",
+    "win": {
+      "icon": "icon.ico",
+      "artifactName": "KitsuLauncher-Setup-${version}.${ext}"
+    },
+    "publish": {
+      "provider": "github",
+      "releaseType": "release"
+    }
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16",
+    "electron-updater": "^6.8.11"
+  }
+}
