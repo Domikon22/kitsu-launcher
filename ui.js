@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 let versions = [], selected = null, signedIn = false, working = false, clientVersion = null, synced = false;
+let waiting = false; // the browser sign-in page is open
 
 const loaderName = (v) => (v.loader === 'vanilla' ? 'Vanilla' : `${v.loader[0].toUpperCase()}${v.loader.slice(1)} ${v.loaderVersion}`);
 const clientName = (v) => (v.kind === 'kitsu' || v.kitsu ? clientVersion || 'Included' : 'Not included');
@@ -68,9 +69,10 @@ function look(s) {
   document.body.classList.toggle('calm', !!s.calm);
 }
 function lock() {
-  $('go').disabled = $('logout').disabled = working;
-  $('go').classList.toggle('busy', working);
-  $('go').textContent = working ? 'Working' : signedIn ? 'Play' : 'Sign in to play';
+  $('logout').disabled = working;
+  $('go').disabled = working && !waiting;
+  $('go').classList.toggle('busy', working && !waiting);
+  $('go').textContent = waiting ? 'Cancel sign-in' : working ? 'Working' : signedIn ? 'Play' : 'Sign in to play';
 }
 async function refresh(pick) {
   const state = await window.kitsu.state();
@@ -126,7 +128,8 @@ window.kitsu.onProgress(({ label, done, total }) => {
   $('status').textContent = `${label}: ${done} / ${total}`;
 });
 const login = () => run(() => window.kitsu.login());
-$('go').onclick = () => (signedIn ? run(() => window.kitsu.play(selected.id)) : login());
+window.kitsu.onWaiting((open) => { waiting = open; lock(); });
+$('go').onclick = () => (waiting ? window.kitsu.cancelLogin() : signedIn ? run(() => window.kitsu.play(selected.id)) : login());
 $('account').onclick = () => (signedIn ? show('settings') : !working && login());
 $('version').onchange = () => choose(versions.find((v) => v.id === $('version').value));
 $('new').onclick = () => window.openWizard();

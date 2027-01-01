@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -69,12 +69,32 @@ ipcMain.handle('news', async () => (await get('https://launchercontent.mojang.co
   .map(({ title, date, category, text, readMoreLink }) => ({ title, date, category, text, link: readMoreLink })));
 ipcMain.handle('open', (_e, url) => { if (/^https:\/\/(www\.)?minecraft\.net\//.test(url)) shell.openExternal(url); });
 ipcMain.handle('sync', () => task(async () => remember(await session(tokenFile))));
+// Windows may refuse to hand focus back from the browser, so raise the window as well
+function comeBack() {
+  if (win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.setAlwaysOnTop(true);
+  win.show();
+  win.focus();
+  win.setAlwaysOnTop(false);
+}
+
+let loginAbort;
+ipcMain.handle('cancelLogin', () => loginAbort?.abort());
 ipcMain.handle('login', () => task(async () => {
-  await signIn(tokenFile, (code) => {
-    clipboard.writeText(code.user_code);
-    say(`Enter code ${code.user_code} on the Microsoft page that just opened (already copied, paste with Ctrl+V).`);
-    shell.openExternal(code.verification_uri);
-  });
+  loginAbort = new AbortController();
+  const { signal } = loginAbort;
+  try {
+    await signIn(tokenFile, { signal, openBrowser: async (url) => {
+      say('Finish signing in on the Microsoft page in your browser.');
+      send('waiting', true);
+      await shell.openExternal(url);
+    } });
+  } finally {
+    send('waiting', false);
+    if (!signal.aborted) comeBack();
+  }
+  say('Signing in...');
   remember(await session(tokenFile));
   say('Signed in.');
 }));
@@ -97,7 +117,7 @@ ipcMain.handle('pick', async () => {
   if (!picked.canceled) fs.copyFileSync(picked.filePaths[0], artFile);
 });
 ipcMain.handle('reset', () => fs.rmSync(artFile, { force: true }));
-for (const name of ['versions', 'loaders', 'search', 'packInfo']) ipcMain.handle(name, (_e, value) => instances[name](value));
+for (const name of ['versions', 'loaders', 'search']) ipcMain.handle(name, (_e, value) => instances[name](value));
 ipcMain.handle('pickPack', async () => (await dialog.showOpenDialog(win, { properties: ['openFile'],
   filters: [{ name: 'Modrinth modpack', extensions: ['mrpack'] }] })).filePaths[0]);
 ipcMain.handle('create', async (_e, options) => {
