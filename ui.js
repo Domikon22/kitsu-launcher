@@ -4,7 +4,7 @@ let versions = [], selected = null, signedIn = false, working = false, clientVer
 let waiting = false; // the browser sign-in page is open
 
 const loaderName = (v) => (v.loader === 'vanilla' ? 'Vanilla' : `${v.loader[0].toUpperCase()}${v.loader.slice(1)} ${v.loaderVersion}`);
-const clientName = (v) => (v.kind === 'kitsu' || v.kitsu ? clientVersion || 'Included' : 'Not included');
+const clientName = (v) => (v.kind === 'kitsu' || (v.kitsu && !v.noClient) ? clientVersion || 'Included' : 'Not included');
 
 function show(page) {
   document.body.classList.toggle('away', page !== 'home');

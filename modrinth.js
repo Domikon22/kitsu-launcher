@@ -65,7 +65,7 @@ async function content(root, inst, modsSource) {
   const bundled = bundledFor(inst, modsSource);
   const written = read(path.join(dir, 'installed.json'), []);
   const disabled = read(path.join(dir, 'disabled.json'), []);
-  const items = bundled.map((file) => ({ folder: 'mods', file, bundled: true, enabled: !disabled.includes(file), path: path.join(modsSource, file) }));
+  const items = bundled.map((file) => ({ folder: 'mods', file, bundled: true, removable: inst.kind !== 'kitsu' && file.startsWith('kitsu-client-'), enabled: !disabled.includes(file), path: path.join(modsSource, file) }));
   for (const folder of Object.values(FOLDERS)) {
     if (!fs.existsSync(path.join(dir, folder))) continue;
     for (const name of fs.readdirSync(path.join(dir, folder))) {

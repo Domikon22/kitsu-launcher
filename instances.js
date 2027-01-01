@@ -44,30 +44,10 @@ function inside(dir, name) {
   return target;
 }
 
-function readIndex(zip) {
-  const index = JSON.parse(zip.readAsText('modrinth.index.json') || 'null');
-  if (!index) throw new Error('That file is not a Modrinth modpack (.mrpack).');
-  return index;
-}
-
-// Kitsu Client only runs on the same Minecraft version and loader as the built-in Kitsu version
-const fitsClient = (deps) => deps.minecraft === base.mc && !!deps['fabric-loader'];
-const versionsOf = (project, filter = '') => get(`${MODRINTH}/project/${encodeURIComponent(project)}/version${filter}`);
-const clientFilter = `?${new URLSearchParams({ loaders: '["fabric"]', game_versions: JSON.stringify([base.mc]) })}`;
-
-// Asked before creating: can Kitsu Client go into this pack, and does the pack's default version already fit?
-async function packInfo({ kind, project, file }) {
-  if (kind === 'import') {
-    const usable = fitsClient(readIndex(new AdmZip(file)).dependencies);
-    return { usable, latest: usable };
-  }
-  const [[latest], fitting] = await Promise.all([versionsOf(project), versionsOf(project, clientFilter)]);
-  return { usable: fitting.length > 0, latest: fitting.some((v) => v.id === latest.id) };
-}
-
 async function unpack(file, dir, progress) {
   const zip = new AdmZip(file);
-  const index = readIndex(zip);
+  const index = JSON.parse(zip.readAsText('modrinth.index.json') || 'null');
+  if (!index) throw new Error('That file is not a Modrinth modpack (.mrpack).');
   const deps = index.dependencies;
   const loader = deps['fabric-loader'] ? 'fabric' : deps.neoforge ? 'neoforge' : deps.forge ? 'forge' : deps['quilt-loader'] ? null : 'vanilla';
   if (!loader) throw new Error('Quilt modpacks are not supported.');
@@ -86,15 +66,6 @@ async function unpack(file, dir, progress) {
   return { mc: deps.minecraft, loader, loaderVersion: deps['fabric-loader'] || deps.neoforge || deps.forge };
 }
 
-// The pack's own copies would clash with the ones the launcher bundles
-function dropDuplicates(dir) {
-  const mods = path.join(dir, 'mods');
-  if (!fs.existsSync(mods)) return;
-  for (const name of fs.readdirSync(mods)) {
-    if (/^(fabric-api|kitsu-client)-.*\.jar$/i.test(name)) fs.rmSync(path.join(mods, name));
-  }
-}
-
 async function create(root, options, progress) {
   const id = crypto.randomUUID();
   const entry = { id, dir: path.join('instances', id), kind: options.kind, name: options.name.trim() || 'New version',
@@ -105,25 +76,23 @@ async function create(root, options, progress) {
   if (options.kind === 'modpack' || options.kind === 'import') {
     let file = options.file;
     if (options.kind === 'modpack') {
-      const [latest] = await versionsOf(options.project, options.kitsu ? clientFilter : '');
-      if (!latest) throw new Error('This modpack has no version that works with Kitsu Client.');
+      const [latest] = await get(`${MODRINTH}/project/${encodeURIComponent(options.project)}/version`);
       const pack = latest.files.find((f) => f.primary) || latest.files[0];
       file = path.join(dir, 'pack.mrpack');
       await download({ url: pack.url, hash: pack.hashes.sha1, file });
     }
-    if (options.kitsu && !fitsClient(readIndex(new AdmZip(file)).dependencies)) {
-      throw new Error(`Kitsu Client needs a Fabric ${base.mc} modpack.`);
-    }
     Object.assign(entry, await unpack(file, dir, progress));
-    if (options.kitsu) {
-      dropDuplicates(dir);
-      // Older packs may pin a Fabric loader that is too old for the client
-      if (entry.loaderVersion.localeCompare(base.loaderVersion, undefined, { numeric: true }) < 0) entry.loaderVersion = base.loaderVersion;
-    }
   }
   const saved = list(root).slice(builtIn.length);
   fs.writeFileSync(path.join(root, 'instances.json'), JSON.stringify([...saved, entry], null, 2));
   return id;
+}
+
+// The player deleted Kitsu Client from a version that had it included
+function removeClient(root, id) {
+  const saved = list(root).slice(builtIn.length)
+    .map((i) => (i.id === id ? { ...i, noClient: true } : i));
+  fs.writeFileSync(path.join(root, 'instances.json'), JSON.stringify(saved, null, 2));
 }
 
 // Only player-created versions; the folder goes to the Recycle Bin
@@ -136,4 +105,4 @@ async function destroy(root, id, trash) {
   fs.writeFileSync(path.join(root, 'instances.json'), JSON.stringify(saved.filter((i) => i !== entry), null, 2));
 }
 
-module.exports = { destroy, list, versions, loaders, search, packInfo, create };
+module.exports = { removeClient, destroy, list, versions, loaders, search, create };

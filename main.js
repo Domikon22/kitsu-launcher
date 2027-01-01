@@ -130,7 +130,13 @@ ipcMain.handle('categories', (_e, type) => modrinth.categories(type));
 const bundledDir = path.join(__dirname, 'mods');
 ipcMain.handle('content', (_e, id) => modrinth.content(root, find(id), bundledDir));
 ipcMain.handle('toggle', (_e, o) => { if (!busy && !running) modrinth.toggle(root, find(o.id), bundledDir, o); });
-ipcMain.handle('remove', (_e, o) => { if (!busy && !running) modrinth.remove(root, find(o.id), o); });
+ipcMain.handle('remove', (_e, o) => {
+  if (busy || running) return;
+  const inst = find(o.id);
+  modrinth.remove(root, inst, o);
+  // Without this, the bundled copy would be put back the next time the game starts
+  if (inst.kind !== 'kitsu' && inst.kitsu && o.folder === 'mods' && o.file.startsWith('kitsu-client-')) instances.removeClient(root, o.id);
+});
 ipcMain.handle('add', async (_e, o) => {
   let ok = false;
   await task(async () => {

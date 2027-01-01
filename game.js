@@ -62,7 +62,7 @@ function mavenPath(name) {
 }
 
 const bundledFor = (inst, modsSource) => fs.readdirSync(modsSource).filter((f) => f.endsWith('.jar'))
-  .filter((f) => inst.kind === 'kitsu' || (inst.kitsu && /^(kitsu-client|fabric-api)/.test(f)));
+  .filter((f) => inst.kind === 'kitsu' || (inst.kitsu && (/^fabric-api/.test(f) || (!inst.noClient && /^kitsu-client/.test(f)))));
 
 async function install(root, inst, modsSource, progress) {
   const { mc, loader, loaderVersion } = inst;

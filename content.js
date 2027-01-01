@@ -17,10 +17,11 @@ window.renderContent = async (box, id) => {
       const toggle = make('input', { type: 'checkbox', className: 'switch', checked: item.enabled, title: 'Enable or disable' });
       const act = async (action) => {
         await window.kitsu[action]({ id, folder: item.folder, file: item.file, enabled: toggle.checked });
+        if (item.removable && action === 'remove') await refresh(); // updates the Kitsu Client label
         window.renderContent(box, id);
       };
       toggle.onchange = () => act('toggle');
-      const bin = item.bundled ? make('small', { textContent: 'Included' })
+      const bin = item.bundled && !item.removable ? make('small', { textContent: 'Included' })
         : make('button', { className: 'glass', textContent: 'Delete', onclick: () => act('remove') });
       return make('div', { className: 'entry' },
         make('img', { src: item.icon || (item.file.startsWith('kitsu') ? 'logo.png' : 'data:,'), alt: '' }),
