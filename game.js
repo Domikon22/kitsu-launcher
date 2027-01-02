@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const AdmZip = require('adm-zip');
+const client = require('./client');
 
 const ARCH = process.arch === 'arm64' ? 'arm64' : 'x64';
 
@@ -61,8 +62,8 @@ function mavenPath(name) {
   return `${group.replace(/\./g, '/')}/${artifact}/${version}/${artifact}-${version}${classifier ? '-' + classifier : ''}.jar`;
 }
 
-const bundledFor = (inst, modsSource) => fs.readdirSync(modsSource).filter((f) => f.endsWith('.jar'))
-  .filter((f) => inst.kind === 'kitsu' || (inst.kitsu && (/^fabric-api/.test(f) || (!inst.noClient && /^kitsu-client/.test(f)))));
+const bundledFor = (inst, modsSource) => [...client.sources(modsSource).keys()]
+  .filter((f) => inst.kind === 'kitsu' || (inst.kitsu && /^(kitsu-client|fabric-api)/.test(f)));
 
 async function install(root, inst, modsSource, progress) {
   const { mc, loader, loaderVersion } = inst;
@@ -135,7 +136,8 @@ async function install(root, inst, modsSource, progress) {
   const off = path.join(dir, 'disabled.json');
   const disabled = fs.existsSync(off) ? JSON.parse(fs.readFileSync(off, 'utf8')) : [];
   const jars = bundledFor(inst, modsSource).filter((f) => !disabled.includes(f) && !(shaders && f.startsWith('VulkanMod')));
-  for (const f of jars) fs.writeFileSync(path.join(modsDir, f), fs.readFileSync(path.join(modsSource, f)));
+  const from = client.sources(modsSource);
+  for (const f of jars) fs.writeFileSync(path.join(modsDir, f), fs.readFileSync(from.get(f)));
   fs.writeFileSync(record, JSON.stringify(jars));
 
   return { version, profile, libDir, assets, dir, java: path.join(javaDir, 'bin', 'javaw.exe'),

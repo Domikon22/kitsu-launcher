@@ -1,10 +1,9 @@
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-let versions = [], selected = null, signedIn = false, working = false, clientVersion = null, synced = false;
-let waiting = false; // the browser sign-in page is open
+let versions = [], selected = null, signedIn = false, working = false, synced = false;
 
 const loaderName = (v) => (v.loader === 'vanilla' ? 'Vanilla' : `${v.loader[0].toUpperCase()}${v.loader.slice(1)} ${v.loaderVersion}`);
-const clientName = (v) => (v.kind === 'kitsu' || (v.kitsu && !v.noClient) ? clientVersion || 'Included' : 'Not included');
+const clientName = (v) => v.clientVersion || (v.kind === 'kitsu' || v.kitsu ? 'Included' : 'Not included');
 
 function show(page) {
   document.body.classList.toggle('away', page !== 'home');
@@ -69,15 +68,18 @@ function look(s) {
   document.body.classList.toggle('calm', !!s.calm);
 }
 function lock() {
-  $('logout').disabled = working;
-  $('go').disabled = working && !waiting;
-  $('go').classList.toggle('busy', working && !waiting);
-  $('go').textContent = waiting ? 'Cancel sign-in' : working ? 'Working' : signedIn ? 'Play' : 'Sign in to play';
+  $('go').disabled = $('logout').disabled = $('updateNow').disabled = working;
+  $('go').classList.toggle('busy', working);
+  $('go').textContent = working ? 'Working' : signedIn ? 'Play' : 'Sign in to play';
 }
 async function refresh(pick) {
   const state = await window.kitsu.state();
-  const jar = (await window.kitsu.mods()).find((f) => f.startsWith('kitsu-client-'));
-  clientVersion = jar?.replace(/^kitsu-client-|\.jar$/g, '');
+  const found = state.clientUpdate;
+  $('update').hidden = !found;
+  if (found) {
+    $('updateTitle').textContent = `Kitsu Client ${found.version} is out`;
+    $('updateNote').textContent = `Updates: ${found.names.join(', ')}`;
+  }
   versions = state.instances;
   signedIn = state.signedIn;
   $('version').replaceChildren(...versions.map((v) => {
@@ -128,10 +130,11 @@ window.kitsu.onProgress(({ label, done, total }) => {
   $('status').textContent = `${label}: ${done} / ${total}`;
 });
 const login = () => run(() => window.kitsu.login());
-window.kitsu.onWaiting((open) => { waiting = open; lock(); });
-$('go').onclick = () => (waiting ? window.kitsu.cancelLogin() : signedIn ? run(() => window.kitsu.play(selected.id)) : login());
+$('go').onclick = () => (signedIn ? run(() => window.kitsu.play(selected.id)) : login());
 $('account').onclick = () => (signedIn ? show('settings') : !working && login());
 $('version').onchange = () => choose(versions.find((v) => v.id === $('version').value));
+$('updateNow').onclick = () => run(() => window.kitsu.updateClient());
+window.kitsu.onClient(() => refresh());
 $('new').onclick = () => window.openWizard();
 $('reload').onclick = news;
 $('logout').onclick = () => run(() => window.kitsu.logout());

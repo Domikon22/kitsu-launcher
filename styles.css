@@ -124,3 +124,4 @@ aside,.launch{background-color:#14141acc}
 .away #art{filter:blur(18px) saturate(1.15) brightness(.32)}
 @media(max-width:1000px){.launch select{width:175px}}
 .logo img{width:36px;height:36px}
+#update{display:flex;align-items:center;gap:16px;margin-bottom:10px;padding:10px 16px;border:1px solid var(--accent);border-radius:14px;background:#14141acc}#update>div{flex:1;min-width:0}#update small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, clipboard } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -7,6 +7,7 @@ const { signIn, session } = require('./auth');
 const { install, command, get } = require('./game');
 const instances = require('./instances');
 const modrinth = require('./modrinth');
+const client = require('./client');
 
 const root = path.join(app.getPath('appData'), 'KitsuLauncher');
 const tokenFile = path.join(root, 'account.bin');
@@ -19,6 +20,9 @@ const background = () => (fs.existsSync(artFile) ? `data:image/png;base64,${fs.r
 let win, busy = false, running = false;
 const send = (channel, data) => { if (!win.isDestroyed()) win.webContents.send(channel, data); };
 const say = (text) => send('status', text);
+const bundledDir = path.join(__dirname, 'mods');
+client.init(root, require('./config.json').modRepo);
+const checkClient = () => client.check().then(() => send('client')).catch((error) => console.log(error.message));
 
 function settings() {
   try { return { ram: 4, ...JSON.parse(fs.readFileSync(settingsFile, 'utf8')) }; } catch { return { ram: 4 }; }
@@ -52,11 +56,25 @@ else app.whenReady().then(() => {
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#F5F5F7', height: 32 }, autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js') } });
   win.loadFile('index.html');
-  win.webContents.once('did-finish-load', checkForUpdates);
+  win.webContents.once('did-finish-load', () => {
+    checkForUpdates();
+    checkClient();
+    setInterval(checkClient, 30 * 60 * 1000);
+  });
 });
 
 ipcMain.handle('state', () => ({ ...settings(), ...profile(), root, background: background(), signedIn: fs.existsSync(tokenFile),
-  instances: instances.list(root).map((i) => ({ ...i, installed: fs.existsSync(path.join(root, i.dir, 'installed.json')) })) }));
+  clientUpdate: client.pending(root, instances.list(root), bundledDir),
+  instances: instances.list(root).map((i) => ({ ...i, clientVersion: client.versionIn(root, i, bundledDir),
+    installed: fs.existsSync(path.join(root, i.dir, 'installed.json')) })) }));
+ipcMain.handle('updateClient', async () => {
+  if (running) return say('Close Minecraft first, then press Update.');
+  await task(async () => {
+    say('Updating Kitsu Client...');
+    await client.update(root, instances.list(root), bundledDir);
+    say('Kitsu Client is up to date.');
+  });
+});
 const store = (change) => fs.writeFileSync(settingsFile, JSON.stringify({ ...settings(), ...change }));
 ipcMain.handle('ram', (_e, ram) => store({ ram: Math.min(16, Math.max(2, Number(ram) || 4)) }));
 ipcMain.handle('set', (_e, o) => {
@@ -69,32 +87,12 @@ ipcMain.handle('news', async () => (await get('https://launchercontent.mojang.co
   .map(({ title, date, category, text, readMoreLink }) => ({ title, date, category, text, link: readMoreLink })));
 ipcMain.handle('open', (_e, url) => { if (/^https:\/\/(www\.)?minecraft\.net\//.test(url)) shell.openExternal(url); });
 ipcMain.handle('sync', () => task(async () => remember(await session(tokenFile))));
-// Windows may refuse to hand focus back from the browser, so raise the window as well
-function comeBack() {
-  if (win.isDestroyed()) return;
-  if (win.isMinimized()) win.restore();
-  win.setAlwaysOnTop(true);
-  win.show();
-  win.focus();
-  win.setAlwaysOnTop(false);
-}
-
-let loginAbort;
-ipcMain.handle('cancelLogin', () => loginAbort?.abort());
 ipcMain.handle('login', () => task(async () => {
-  loginAbort = new AbortController();
-  const { signal } = loginAbort;
-  try {
-    await signIn(tokenFile, { signal, openBrowser: async (url) => {
-      say('Finish signing in on the Microsoft page in your browser.');
-      send('waiting', true);
-      await shell.openExternal(url);
-    } });
-  } finally {
-    send('waiting', false);
-    if (!signal.aborted) comeBack();
-  }
-  say('Signing in...');
+  await signIn(tokenFile, (code) => {
+    clipboard.writeText(code.user_code);
+    say(`Enter code ${code.user_code} on the Microsoft page that just opened (already copied, paste with Ctrl+V).`);
+    shell.openExternal(code.verification_uri);
+  });
   remember(await session(tokenFile));
   say('Signed in.');
 }));
@@ -110,7 +108,6 @@ ipcMain.handle('folder', (_e, id) => {
   fs.mkdirSync(dir, { recursive: true });
   return shell.openPath(dir);
 });
-ipcMain.handle('mods', () => fs.readdirSync(path.join(__dirname, 'mods')).filter((f) => f.endsWith('.jar')));
 ipcMain.handle('pick', async () => {
   const picked = await dialog.showOpenDialog(win, { properties: ['openFile'],
     filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg'] }] });
@@ -127,16 +124,9 @@ ipcMain.handle('create', async (_e, options) => {
 const find = (id) => instances.list(root).find((i) => i.id === id);
 ipcMain.handle('browse', (_e, o) => modrinth.search(root, find(o.id), o));
 ipcMain.handle('categories', (_e, type) => modrinth.categories(type));
-const bundledDir = path.join(__dirname, 'mods');
 ipcMain.handle('content', (_e, id) => modrinth.content(root, find(id), bundledDir));
 ipcMain.handle('toggle', (_e, o) => { if (!busy && !running) modrinth.toggle(root, find(o.id), bundledDir, o); });
-ipcMain.handle('remove', (_e, o) => {
-  if (busy || running) return;
-  const inst = find(o.id);
-  modrinth.remove(root, inst, o);
-  // Without this, the bundled copy would be put back the next time the game starts
-  if (inst.kind !== 'kitsu' && inst.kitsu && o.folder === 'mods' && o.file.startsWith('kitsu-client-')) instances.removeClient(root, o.id);
-});
+ipcMain.handle('remove', (_e, o) => { if (!busy && !running) modrinth.remove(root, find(o.id), o); });
 ipcMain.handle('add', async (_e, o) => {
   let ok = false;
   await task(async () => {

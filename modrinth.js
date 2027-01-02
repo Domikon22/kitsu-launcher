@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { get, download, bundledFor } = require('./game');
+const client = require('./client');
 
 const API = 'https://api.modrinth.com/v2';
 const FOLDERS = { mod: 'mods', resourcepack: 'resourcepacks', shader: 'shaderpacks' };
@@ -65,7 +66,7 @@ async function content(root, inst, modsSource) {
   const bundled = bundledFor(inst, modsSource);
   const written = read(path.join(dir, 'installed.json'), []);
   const disabled = read(path.join(dir, 'disabled.json'), []);
-  const items = bundled.map((file) => ({ folder: 'mods', file, bundled: true, removable: inst.kind !== 'kitsu' && file.startsWith('kitsu-client-'), enabled: !disabled.includes(file), path: path.join(modsSource, file) }));
+  const items = bundled.map((file) => ({ folder: 'mods', file, bundled: true, enabled: !disabled.includes(file), path: client.sources(modsSource).get(file) }));
   for (const folder of Object.values(FOLDERS)) {
     if (!fs.existsSync(path.join(dir, folder))) continue;
     for (const name of fs.readdirSync(path.join(dir, folder))) {
