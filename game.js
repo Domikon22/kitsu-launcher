@@ -79,11 +79,11 @@ async function install(root, inst, modsSource, progress) {
     .map(([name, f]) => ({ url: f.downloads.raw.url, hash: f.downloads.raw.sha1, file: path.join(javaDir, name) })), progress);
 
   const libDir = path.join(root, 'libraries');
-  const client = { url: version.downloads.client.url, hash: version.downloads.client.sha1,
+  const gameJar = { url: version.downloads.client.url, hash: version.downloads.client.sha1,
     file: path.join(root, 'versions', mc, `${mc}.jar`) };
-  await download(client);
+  await download(gameJar);
   let profile = { id: mc, mainClass: version.mainClass, libraries: [], arguments: {} };
-  let jar = client.file;
+  let jar = gameJar.file;
   if (loader === 'fabric') profile = await get(`https://meta.fabricmc.net/v2/versions/loader/${mc}/${loaderVersion}/profile/json`);
   if (loader === 'forge' || loader === 'neoforge') {
     const full = loader === 'forge' ? `${mc}-${loaderVersion}` : loaderVersion;
@@ -103,7 +103,7 @@ async function install(root, inst, modsSource, progress) {
     }
     profile = JSON.parse(fs.readFileSync(path.join(folder, `${id}.json`), 'utf8'));
     jar = path.join(folder, `${id}.jar`);
-    fs.copyFileSync(client.file, jar);
+    fs.copyFileSync(gameJar.file, jar);
   }
 
   const libs = new Map();
