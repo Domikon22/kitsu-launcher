@@ -8,6 +8,7 @@ const { install, command, get } = require('./game');
 const instances = require('./instances');
 const modrinth = require('./modrinth');
 const client = require('./client');
+const options = require('./options');
 
 const root = path.join(app.getPath('appData'), 'KitsuLauncher');
 const tokenFile = path.join(root, 'account.bin');
@@ -22,6 +23,8 @@ const send = (channel, data) => { if (!win.isDestroyed()) win.webContents.send(c
 const say = (text) => send('status', text);
 const bundledDir = path.join(__dirname, 'mods');
 client.init(root, require('./config.json').modRepo);
+// A problem with shared settings must never stop the game from starting
+const shareSettings = (run) => { try { run(); } catch (error) { console.log('Shared settings:', error.message); } };
 const checkClient = () => client.check().then(() => send('client')).catch((error) => console.log(error.message));
 
 function settings() {
@@ -145,6 +148,7 @@ ipcMain.handle('play', (_e, id) => task(async () => {
   const inst = instances.list(root).find((i) => i.id === id);
   const game = await install(root, inst, path.join(__dirname, 'mods'),
     (label, done, total) => send('progress', { label, done, total }));
+  shareSettings(() => options.apply(root, instances.list(root), inst));
   say('Starting Minecraft...');
   const logFile = path.join(root, 'game-output.log');
   const log = fs.openSync(logFile, 'w');
@@ -160,6 +164,7 @@ ipcMain.handle('play', (_e, id) => task(async () => {
   if (minimize) win.minimize();
   child.once('exit', (code) => {
     running = false;
+    shareSettings(() => options.remember(root, instances.list(root)));
     if (minimize && !win.isDestroyed()) win.restore();
     say(code ? `Minecraft closed with error ${code}. See ${logFile}` : 'Ready.');
   });
